@@ -6,9 +6,17 @@ import (
 	"github.com/google/uuid"
 
 	"go_src/internal/application/common"
-	"go_src/internal/domain/entities"
 )
 
+type RegisterCommand struct {
+	Ctx      context.Context
+	Email    string
+	Password string
+	FullName string
+}
+type RegisterCommandResult struct {
+	Result *common.TokenResult
+}
 type LoginCommand struct {
 	Ctx      context.Context
 	Email    string
@@ -32,7 +40,6 @@ type VerifyPasswordCommand struct {
 type GenerateTokenCommand struct {
 	Ctx    context.Context
 	UserID uuid.UUID
-	Role   entities.UserRole
 }
 type GenerateTokenCommandResult struct {
 	Result *common.TokenResult

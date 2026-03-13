@@ -14,7 +14,6 @@ func NewUserResultFromEntity(entity *entities.User) *common.UserResult {
 		Email:           entity.Email,
 		NormalizedEmail: entity.NormalizedEmail,
 		FullName:        entity.FullName,
-		Role:            entity.Role,
 		PasswordHash:    entity.PasswordHash,
 		CreatedAt:       entity.CreatedAt,
 		UpdatedAt:       entity.UpdatedAt,

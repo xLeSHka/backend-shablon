@@ -22,35 +22,6 @@ func NewUserService(userRepository repositories.UserRepository, logger *logger.L
 	}
 }
 
-func (s *UserService) CreateUser(userCommand *command.CreateUserCommand) (*command.CreateUserCommandResult, error) {
-	lg := userCommand.Ctx.Value("logger")
-	var log *logger.Logger
-	if lg != nil {
-		log = lg.(*logger.Logger)
-	} else {
-		log = s.logger
-	}
-	user, err := entities.NewUser(
-		userCommand.Email,
-		userCommand.FullName,
-		userCommand.Password,
-		userCommand.Role,
-	)
-	if err != nil {
-		log.Errorf("failed to create user %s", err)
-		return nil, err
-	}
-	createdUser, err := s.userRepository.Create(userCommand.Ctx, user)
-	if err != nil {
-		log.Errorf("failed to create user %s", err)
-		return nil, err
-	}
-	result := &command.CreateUserCommandResult{
-		Result: mapper.NewUserResultFromEntity(createdUser),
-	}
-	return result, nil
-}
-
 func (s *UserService) UpdateUser(updateUserCommand *command.UpdateUserCommand) (*command.UpdateUserCommandResult, error) {
 	lg := updateUserCommand.Ctx.Value("logger")
 	var log *logger.Logger
@@ -68,41 +39,7 @@ func (s *UserService) UpdateUser(updateUserCommand *command.UpdateUserCommand) (
 		log.Errorf("failed to update user entity %s", err)
 		return nil, err
 	}
-	if updateUserCommand.Role != "" {
-		err := user.UpdateUserRole(updateUserCommand.Role)
-		if err != nil {
-			log.Errorf("failed to update user role %s", err)
-			return nil, err
-		}
-	}
-	updatedUser, err := s.userRepository.Update(updateUserCommand.Ctx, user)
-	if err != nil {
-		log.Errorf("failed to update user %s", err)
-		return nil, err
-	}
-	result := &command.UpdateUserCommandResult{
-		Result: mapper.NewUserResultFromEntity(updatedUser),
-	}
-	return result, nil
-}
 
-func (s *UserService) UpdateUserRole(updateUserCommand *command.UpdateUserRoleCommand) (*command.UpdateUserCommandResult, error) {
-	lg := updateUserCommand.Ctx.Value("logger")
-	var log *logger.Logger
-	if lg != nil {
-		log = lg.(*logger.Logger)
-	} else {
-		log = s.logger
-	}
-	user, err := s.userRepository.GetByID(updateUserCommand.Ctx, updateUserCommand.ID)
-	if err != nil {
-		log.Errorf("failed to get user by id %s", updateUserCommand.ID)
-		return nil, err
-	}
-	if err := user.UpdateUserRole(updateUserCommand.Role); err != nil {
-		log.Errorf("failed to update user role %s", err)
-		return nil, err
-	}
 	updatedUser, err := s.userRepository.Update(updateUserCommand.Ctx, user)
 	if err != nil {
 		log.Errorf("failed to update user %s", err)
@@ -164,21 +101,15 @@ func (s *UserService) GetAllUser(userQuery *query.GetAllUserQuery) (*query.GetAl
 	} else {
 		log = s.logger
 	}
-	if _, ok := entities.Roles[entities.UserRole(userQuery.Role)]; !ok && userQuery.Role != "" {
-		log.Errorf("failed to get user by role %s", entities.UserRole(userQuery.Role))
-		return nil, &entities.DomainError{
-			Message: "User role is not found",
-			Err:     entities.ErrInvalidValue,
-		}
-	}
+
 	users, err := s.userRepository.GetAll(userQuery.Ctx,
-		entities.NewPaginationFilter(userQuery.Size, userQuery.Page), userQuery.Role,
+		entities.NewPaginationFilter(userQuery.Size, userQuery.Page),
 	)
 	if err != nil {
 		log.Errorf("failed to get users %s", err)
 		return nil, err
 	}
-	total, err := s.userRepository.GetTotal(userQuery.Ctx, userQuery.Role)
+	total, err := s.userRepository.GetTotal(userQuery.Ctx)
 	if err != nil {
 		log.Errorf("failed to get total users %s", err)
 		return nil, err

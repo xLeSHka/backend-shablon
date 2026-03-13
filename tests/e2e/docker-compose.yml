@@ -5,7 +5,7 @@ services:
       - ./.:/app
     working_dir: /app
     depends_on:
-      backend:
+      go_backend:
         condition: service_healthy
     restart: no
     command: >
@@ -26,9 +26,9 @@ services:
       start_period: 5s
     restart: unless-stopped
 
-  backend:
+  go_backend:
     build:
-      context: ../../.
+      context: ../../go_src/.
       target: final
     env_file:
       - test.env

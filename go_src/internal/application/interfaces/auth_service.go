@@ -7,6 +7,7 @@ import (
 )
 
 type AuthService interface {
+	Register(userCommand *command.RegisterCommand) (*command.RegisterCommandResult, error)
 	Login(loginCommand *command.LoginCommand) (result *command.LoginCommandResult, err error)
 	VerifyToken(verifyTokenCommand *command.VerifyTokenCommand) (*command.VerifyTokenCommandResult, error)
 	VerifyPassword(verifyPassword *command.VerifyPasswordCommand) error

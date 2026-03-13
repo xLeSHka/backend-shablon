@@ -42,7 +42,6 @@ func (r *UserRepository) Create(ctx context.Context, user *entities.User) (*enti
 		NormalizedEmail: user.NormalizedEmail,
 		FullName:        user.FullName,
 		PasswordHash:    user.PasswordHash,
-		Role:            string(user.Role),
 		CreatedAt:       TimeToPgtypeTimestampz(user.CreatedAt),
 		UpdatedAt:       TimeToPgtypeTimestampz(user.UpdatedAt),
 	})
@@ -79,7 +78,6 @@ func (r *UserRepository) Update(ctx context.Context, user *entities.User) (*enti
 		NormalizedEmail: user.NormalizedEmail,
 		FullName:        user.FullName,
 		PasswordHash:    user.PasswordHash,
-		Role:            string(user.Role),
 		UpdatedAt:       TimeToPgtypeTimestampz(user.UpdatedAt),
 	})
 	if err != nil {
@@ -157,7 +155,7 @@ func (r *UserRepository) GetByID(ctx context.Context, id uuid.UUID) (*entities.U
 	return fromSqlcUser(user), nil
 }
 
-func (r *UserRepository) GetAll(ctx context.Context, filter entities.PaginationFilter, role string) ([]*entities.User, error) {
+func (r *UserRepository) GetAll(ctx context.Context, filter entities.PaginationFilter) ([]*entities.User, error) {
 	lg := ctx.Value("logger")
 	var log *logger.Logger
 	if lg != nil {
@@ -169,7 +167,6 @@ func (r *UserRepository) GetAll(ctx context.Context, filter entities.PaginationF
 	users, err := r.queries.GetAllUser(ctx, queries.GetAllUserParams{
 		Limit:  int32(filter.Limit),
 		Offset: int32(filter.Limit * filter.Offset),
-		Role:   StringToText(role),
 	})
 	if err != nil {
 		log.Errorf("Error getting users: %s", err)
@@ -188,7 +185,7 @@ func (r *UserRepository) GetAll(ctx context.Context, filter entities.PaginationF
 	return results, nil
 }
 
-func (r *UserRepository) GetTotal(ctx context.Context, role string) (int64, error) {
+func (r *UserRepository) GetTotal(ctx context.Context) (int64, error) {
 	lg := ctx.Value("logger")
 	var log *logger.Logger
 	if lg != nil {
@@ -196,7 +193,7 @@ func (r *UserRepository) GetTotal(ctx context.Context, role string) (int64, erro
 	} else {
 		log = r.logger
 	}
-	total, err := r.queries.GetTotalUsers(ctx, StringToText(role))
+	total, err := r.queries.GetTotalUsers(ctx)
 	if err != nil {
 		log.Errorf("Error getting total users: %s", err)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -217,7 +214,6 @@ func fromSqlcUser(user queries.User) *entities.User {
 		NormalizedEmail: user.NormalizedEmail,
 		FullName:        user.FullName,
 		PasswordHash:    user.PasswordHash,
-		Role:            entities.UserRole(user.Role),
 		CreatedAt:       user.CreatedAt.Time,
 		UpdatedAt:       user.UpdatedAt.Time,
 	}

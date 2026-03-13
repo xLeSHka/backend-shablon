@@ -5,7 +5,6 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"go_src/internal/application/common"
-	"go_src/internal/domain/entities"
 )
 
 func NewTokenResultFromEntity(entity string) *common.TokenResult {
@@ -14,10 +13,9 @@ func NewTokenResultFromEntity(entity string) *common.TokenResult {
 	}
 }
 
-func NewVerifyTokenResultFromEntity(userId uuid.UUID, role entities.UserRole) *common.VerifyTokenResult {
+func NewVerifyTokenResultFromEntity(userId uuid.UUID) *common.VerifyTokenResult {
 	return &common.VerifyTokenResult{
 		UserID: userId,
-		Role:   role,
 	}
 }
 

@@ -10,7 +10,6 @@ func ToUserResponse(user *common.UserResult) response.UserResponse {
 		ID:        user.ID,
 		FullName:  user.FullName,
 		Email:     user.Email,
-		Role:      string(user.Role),
 		CreatedAt: user.CreatedAt,
 		UpdatedAt: user.UpdatedAt,
 	}

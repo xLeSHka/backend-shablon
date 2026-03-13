@@ -38,6 +38,6 @@ func NewRouter(opts FxOpts) *Route {
 	authGroup := opts.Router.Group("/api/v1/auth")
 
 	authGroup.POST("/login", router.login)
-
+	authGroup.POST("/register", router.register)
 	return router
 }

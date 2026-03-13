@@ -12,9 +12,9 @@ import (
 )
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (id, email, normalized_email, full_name, password_hash, role, created_at, updated_at)
+INSERT INTO users (id, email, normalized_email, full_name, password_hash, created_at, updated_at)
 VALUES ($1, $2, $3, $4,
-        $5, $6, $7, $8) RETURNING id, email, normalized_email, full_name, password_hash, role, created_at, updated_at
+        $5, $6, $7) RETURNING id, email, normalized_email, full_name, password_hash, created_at, updated_at
 `
 
 type CreateUserParams struct {
@@ -23,7 +23,6 @@ type CreateUserParams struct {
 	NormalizedEmail string
 	FullName        string
 	PasswordHash    string
-	Role            string
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
 }
@@ -35,7 +34,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.NormalizedEmail,
 		arg.FullName,
 		arg.PasswordHash,
-		arg.Role,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -46,7 +44,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.NormalizedEmail,
 		&i.FullName,
 		&i.PasswordHash,
-		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -54,22 +51,19 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 }
 
 const getAllUser = `-- name: GetAllUser :many
-SELECT id, email, normalized_email, full_name, password_hash, role, created_at, updated_at
+SELECT id, email, normalized_email, full_name, password_hash, created_at, updated_at
 FROM users
-WHERE role = $1
-   OR $1 IS NULL
-ORDER BY updated_at DESC LIMIT $3
-OFFSET $2
+ORDER BY updated_at DESC LIMIT $2
+OFFSET $1
 `
 
 type GetAllUserParams struct {
-	Role   pgtype.Text
 	Offset int32
 	Limit  int32
 }
 
 func (q *Queries) GetAllUser(ctx context.Context, arg GetAllUserParams) ([]User, error) {
-	rows, err := q.db.Query(ctx, getAllUser, arg.Role, arg.Offset, arg.Limit)
+	rows, err := q.db.Query(ctx, getAllUser, arg.Offset, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +77,6 @@ func (q *Queries) GetAllUser(ctx context.Context, arg GetAllUserParams) ([]User,
 			&i.NormalizedEmail,
 			&i.FullName,
 			&i.PasswordHash,
-			&i.Role,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -99,18 +92,18 @@ func (q *Queries) GetAllUser(ctx context.Context, arg GetAllUserParams) ([]User,
 
 const getTotalUsers = `-- name: GetTotalUsers :one
 SELECT count(*)
-FROM users WHERE role = $1 OR $1 IS NULL
+FROM users
 `
 
-func (q *Queries) GetTotalUsers(ctx context.Context, role pgtype.Text) (int64, error) {
-	row := q.db.QueryRow(ctx, getTotalUsers, role)
+func (q *Queries) GetTotalUsers(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, getTotalUsers)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, normalized_email, full_name, password_hash, role, created_at, updated_at
+SELECT id, email, normalized_email, full_name, password_hash, created_at, updated_at
 FROM users
 WHERE lower(normalized_email) = lower($1) LIMIT 1
 `
@@ -124,7 +117,6 @@ func (q *Queries) GetUserByEmail(ctx context.Context, normalizedEmail string) (U
 		&i.NormalizedEmail,
 		&i.FullName,
 		&i.PasswordHash,
-		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -132,7 +124,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, normalizedEmail string) (U
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, normalized_email, full_name, password_hash, role, created_at, updated_at
+SELECT id, email, normalized_email, full_name, password_hash, created_at, updated_at
 FROM users
 WHERE id = $1
 `
@@ -146,7 +138,6 @@ func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
 		&i.NormalizedEmail,
 		&i.FullName,
 		&i.PasswordHash,
-		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -159,9 +150,8 @@ SET email            = $1,
     normalized_email = $2,
     full_name        = $3,
     password_hash    = $4,
-    role             = $5,
-    updated_at       = $6
-WHERE id = $7 RETURNING id, email, normalized_email, full_name, password_hash, role, created_at, updated_at
+    updated_at       = $5
+WHERE id = $6 RETURNING id, email, normalized_email, full_name, password_hash, created_at, updated_at
 `
 
 type UpdateUserParams struct {
@@ -169,7 +159,6 @@ type UpdateUserParams struct {
 	NormalizedEmail string
 	FullName        string
 	PasswordHash    string
-	Role            string
 	UpdatedAt       pgtype.Timestamptz
 	ID              pgtype.UUID
 }
@@ -180,7 +169,6 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 		arg.NormalizedEmail,
 		arg.FullName,
 		arg.PasswordHash,
-		arg.Role,
 		arg.UpdatedAt,
 		arg.ID,
 	)
@@ -191,7 +179,6 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 		&i.NormalizedEmail,
 		&i.FullName,
 		&i.PasswordHash,
-		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

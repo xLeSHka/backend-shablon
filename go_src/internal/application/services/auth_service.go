@@ -33,6 +33,36 @@ func NewAuthService(userRepository repositories.UserRepository, logger *logger.L
 	}
 }
 
+func (s *AuthService) Register(userCommand *command.RegisterCommand) (*command.RegisterCommandResult, error) {
+	lg := userCommand.Ctx.Value("logger")
+	var log *logger.Logger
+	if lg != nil {
+		log = lg.(*logger.Logger)
+	} else {
+		log = s.logger
+	}
+	user, err := entities.NewUser(
+		userCommand.Email,
+		userCommand.FullName,
+		userCommand.Password,
+	)
+	if err != nil {
+		log.Errorf("failed to create user %s", err)
+		return nil, err
+	}
+	_, err = s.userRepository.Create(userCommand.Ctx, user)
+	if err != nil {
+		log.Errorf("failed to create user %s", err)
+		return nil, err
+	}
+	token, err := s.GenerateToken(&command.GenerateTokenCommand{
+		Ctx:    userCommand.Ctx,
+		UserID: user.ID,
+	})
+	return &command.RegisterCommandResult{
+		Result: token.Result,
+	}, nil
+}
 func (s *AuthService) Login(loginCommand *command.LoginCommand) (result *command.LoginCommandResult, err error) {
 	lg := loginCommand.Ctx.Value("logger")
 	var log *logger.Logger
@@ -57,7 +87,6 @@ func (s *AuthService) Login(loginCommand *command.LoginCommand) (result *command
 	token, err := s.GenerateToken(&command.GenerateTokenCommand{
 		Ctx:    loginCommand.Ctx,
 		UserID: user.ID,
-		Role:   user.Role,
 	})
 	if err != nil {
 		return nil, err
@@ -128,20 +157,9 @@ func (s *AuthService) VerifyToken(verifyTokenCommand *command.VerifyTokenCommand
 			Err:     entities.ErrUnauthorized,
 		}
 	}
-	role, ok := claims["role"].(string)
-	if !ok {
-		log.Errorf("failed to verify token %s", err)
-		return nil, &entities.DomainError{
-			Message: "token invalid",
-			Err:     entities.ErrUnauthorized,
-		}
-	}
-	if err := entities.ValidateRole(entities.UserRole(role)); err != nil {
-		log.Errorf("failed to verify token %s", err)
-		return nil, err
-	}
+
 	return &command.VerifyTokenCommandResult{
-		Result: mappers.NewVerifyTokenResultFromEntity(id, entities.UserRole(role)),
+		Result: mappers.NewVerifyTokenResultFromEntity(id),
 	}, nil
 }
 
@@ -183,10 +201,9 @@ func (s *AuthService) GenerateToken(generateTokenCommand *command.GenerateTokenC
 	}
 	iat := time.Now().UTC().Unix()
 	claims := jwt.MapClaims{
-		"sub":  generateTokenCommand.UserID,
-		"iat":  iat,
-		"role": generateTokenCommand.Role,
-		"exp":  time.Now().UTC().Add(time.Hour * 24).Unix(),
+		"sub": generateTokenCommand.UserID,
+		"iat": iat,
+		"exp": time.Now().UTC().Add(time.Hour * 24).Unix(),
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)

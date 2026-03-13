@@ -14,6 +14,58 @@ import (
 	"go_src/internal/transport/api/dto/request"
 )
 
+// @Summary	Создание пользователя
+// @Tags			user
+// @Accept			json
+// @Produce		json
+// @Router			/api/v1/auth [post]
+// @Security Bearer
+// @Param			request	body		request.RegisterRequest	true	"body"
+// @Success		201		{object}	response.TokenResponse
+// @Failure		400		{object}	entities.DomainError
+// @Failure		401		{object}	entities.DomainError
+// @Failure 	403 	{object} 	entities.DomainError
+// @Failure 	404 	{object} 	entities.DomainError
+// @Failure		409		{object}	entities.DomainError
+// @Failure		422		{object}	entities.DomainError
+// @Failure		500		{object}	entities.DomainError
+func (h *Route) register(c echo.Context) error {
+	lg := c.Get("logger")
+	var log *logger.Logger
+	if lg != nil {
+		log = lg.(*logger.Logger)
+	} else {
+		log = h.logger
+	}
+
+	var data request.RegisterRequest
+
+	if err := c.Bind(&data); err != nil {
+		log.Errorf("register: bind data error: %v", err)
+		return echo.NewHTTPError(http.StatusBadRequest, "register: bind data error")
+	}
+	err := h.conform.Struct(context.Background(), &data)
+	if err != nil {
+		log.Errorf("conform data error: %v", err)
+		return echo.NewHTTPError(http.StatusBadRequest, "register: conform data error")
+	}
+	if err = h.validator.Struct(data); err != nil {
+		newerr := validate.ParseValidationError(err)
+		log.Errorf("register: validate data error: %v", newerr)
+
+		return echo.NewHTTPError(http.StatusUnprocessableEntity, newerr)
+	}
+	registerCommand, err := data.ToRegisterCommand(c.Request().Context())
+	if err != nil {
+		return h.handleError(log, err)
+	}
+	commandResult, err := h.authService.Register(registerCommand)
+	if err != nil {
+		return h.handleError(log, err)
+	}
+	return c.JSON(http.StatusCreated, mapper.ToTokenResponse(commandResult.Result))
+}
+
 // @Summary	Авторизация
 // @Description	Вход
 // @Tags			auth

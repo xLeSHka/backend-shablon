@@ -1,7 +1,6 @@
 package middlewares
 
 import (
-	"net/http"
 	"strings"
 
 	"github.com/labstack/echo/v4"
@@ -11,7 +10,7 @@ import (
 	"go_src/internal/infra/logger"
 )
 
-func NewAuth(authService interfaces.AuthService, expectedRoles []string) echo.MiddlewareFunc {
+func NewAuth(authService interfaces.AuthService) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
 			lg := c.Get("logger")
@@ -37,19 +36,8 @@ func NewAuth(authService interfaces.AuthService, expectedRoles []string) echo.Mi
 				log.Errorf("failed to verify token %s", err)
 				return echo.ErrUnauthorized
 			}
-			matched := false
-			for _, expectedRole := range expectedRoles {
-				if expectedRole == string(verifiedToken.Result.Role) {
-					matched = true
-				}
-			}
-			if !matched && len(expectedRoles) > 0 {
-				log.Errorf("failed to verify role %s", expectedRoles)
-				return echo.NewHTTPError(http.StatusForbidden, "forbidden")
-			}
 
 			c.Set("userID", verifiedToken.Result.UserID.String())
-			c.Set("role", verifiedToken.Result.Role)
 			return next(c)
 		}
 	}

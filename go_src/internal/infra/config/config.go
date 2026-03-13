@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/ilyakaznacheev/cleanenv"
 )
@@ -20,10 +19,6 @@ type Config struct {
 	DbPassword string `env:"DB_PASSWORD" env-default:"postgres"`
 	DbUser     string `env:"DB_USER" env-default:"postgres"`
 	DbName     string `env:"DB_NAME" env-default:"antifraud"`
-
-	AdminEmail    string `env:"ADMIN_EMAIL" env-default:"admin@tbank.ru"`
-	AdminPassword string `env:"ADMIN_PASSWORD" env-default:"admiN1234!"`
-	AdminFullname string `env:"ADMIN_FULLNAME" env-default:"admin"`
 
 	RandomSecret string `env:"RANDOM_SECRET" env-default:"Jf/ZpZSxfMWnOexP48Mp1z200jd+8BVZ7ws6Uw5Jp/w="`
 

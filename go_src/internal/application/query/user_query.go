@@ -12,7 +12,6 @@ type GetAllUserQuery struct {
 	Ctx  context.Context
 	Page *int
 	Size *int
-	Role string
 }
 type GetAllUserQueryResult struct {
 	Result []*common.UserResult

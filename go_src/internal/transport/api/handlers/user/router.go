@@ -35,12 +35,9 @@ func NewRouter(opts FxOpts) *Route {
 		conform:     opts.Conform,
 	}
 	userGroup := opts.Router.Group("/api/v1/users")
-	userGroup.POST("", router.createUser, middlewares.NewAuth(opts.AuthService, []string{"admin"}))
-	userGroup.GET("", router.getUsers, middlewares.NewAuth(opts.AuthService, []string{"admin"}))
-	userGroup.GET("/me", router.getUser, middlewares.NewAuth(opts.AuthService, []string{}))
-	userGroup.PATCH("/me", router.updateUser, middlewares.NewAuth(opts.AuthService, []string{}))
-	userGroup.GET("/:id", router.getUserByID, middlewares.NewAuth(opts.AuthService, []string{}))
-	userGroup.PATCH("/:id", router.updateUserByID, middlewares.NewAuth(opts.AuthService, []string{}))
-	userGroup.PATCH("/:id/role", router.updateUserRoleByID, middlewares.NewAuth(opts.AuthService, []string{"admin"}))
+
+	userGroup.GET("", router.getUsers, middlewares.NewAuth(opts.AuthService))
+	userGroup.GET("/me", router.getUser, middlewares.NewAuth(opts.AuthService))
+	userGroup.PATCH("/me", router.updateUser, middlewares.NewAuth(opts.AuthService))
 	return router
 }

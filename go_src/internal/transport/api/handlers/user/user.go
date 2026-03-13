@@ -38,7 +38,7 @@ func (h *Route) getUsers(c echo.Context) error {
 	} else {
 		log = h.logger
 	}
-	_, _ = transport.ParseAuthHeader(c)
+	_ = transport.ParseAuthHeader(c)
 
 	var data request.GetAllUsersRequest
 
@@ -64,62 +64,6 @@ func (h *Route) getUsers(c echo.Context) error {
 	return c.JSON(http.StatusOK, mapper.ToUserListResponse(commandResult.Result, commandResult.Total))
 }
 
-// @Summary	Получение пользователя по айди
-// @Tags			user
-// @Accept			json
-// @Produce		json
-// @Router			/api/v1/users/{id} [get]
-// @Security Bearer
-// @Param		id  path string true "user id"
-// @Success		200		{object}	response.UserResponse
-// @Failure		400		{object}	entities.DomainError
-// @Failure		401		{object}	entities.DomainError
-// @Failure		403		{object}	entities.DomainError
-// @Failure 	404 	{object} 	entities.DomainError
-// @Failure		422		{object}	entities.DomainError
-// @Failure		500		{object}	entities.DomainError
-func (h *Route) getUserByID(c echo.Context) error {
-	lg := c.Get("logger")
-	var log *logger.Logger
-	if lg != nil {
-		log = lg.(*logger.Logger)
-	} else {
-		log = h.logger
-	}
-	id, role := transport.ParseAuthHeader(c)
-
-	var data request.SpecifiedRequest
-
-	if err := c.Bind(&data); err != nil {
-		log.Errorf("getUserByID: bind data error: %v", err)
-		return echo.NewHTTPError(http.StatusBadRequest, "bind data error")
-	}
-	err := h.conform.Struct(context.Background(), &data)
-	if err != nil {
-		log.Errorf("getUserByID: conform data error: %v", err)
-		return echo.NewHTTPError(http.StatusBadRequest, "conform data error")
-	}
-	if err := h.validator.Struct(data); err != nil {
-		newerr := validate.ParseValidationError(err)
-		log.Errorf("getUserByID: validate data error: %v", newerr)
-
-		return echo.NewHTTPError(http.StatusUnprocessableEntity, newerr)
-	}
-	if role != "admin" && id.String() != data.ID {
-		log.Errorf("getUserByID: forbidden")
-		return echo.NewHTTPError(http.StatusForbidden, "forbidden")
-	}
-	getUserCommand, err := data.ToGetUserByIDQuery(c.Request().Context())
-	if err != nil {
-		return h.handleError(log, err)
-	}
-	commandResult, err := h.userService.GetUserByID(getUserCommand)
-	if err != nil {
-		return h.handleError(log, err)
-	}
-	return c.JSON(http.StatusOK, mapper.ToUserResponse(commandResult.Result))
-}
-
 // @Summary	Получение себя
 // @Tags			user
 // @Accept			json
@@ -139,7 +83,7 @@ func (h *Route) getUser(c echo.Context) error {
 	} else {
 		log = h.logger
 	}
-	id, _ := transport.ParseAuthHeader(c)
+	id := transport.ParseAuthHeader(c)
 	data := request.SpecifiedRequest{
 		ID: id.String(),
 	}
@@ -148,68 +92,6 @@ func (h *Route) getUser(c echo.Context) error {
 		return h.handleError(log, err)
 	}
 	commandResult, err := h.userService.GetUserByID(getUserCommand)
-	if err != nil {
-		return h.handleError(log, err)
-	}
-	return c.JSON(http.StatusOK, mapper.ToUserResponse(commandResult.Result))
-}
-
-// @Summary	Апдейт пользователя по айди
-// @Tags			user
-// @Accept			json
-// @Produce		json
-// @Router			/api/v1/users/{id} [patch]
-// @Security Bearer
-// @Param		id  path string true "user id"
-// @Param			request	body		request.UpdateUserRequest	true	"body"
-// @Success		200		{object}	response.UserResponse
-// @Failure		400		{object}	entities.DomainError
-// @Failure		401		{object}	entities.DomainError
-// @Failure 	403 	{object} 	entities.DomainError
-// @Failure 	404 	{object} 	entities.DomainError
-// @Failure		409		{object}	entities.DomainError
-// @Failure		422		{object}	entities.DomainError
-// @Failure		500		{object}	entities.DomainError
-func (h *Route) updateUserByID(c echo.Context) error {
-	lg := c.Get("logger")
-	var log *logger.Logger
-	if lg != nil {
-		log = lg.(*logger.Logger)
-	} else {
-		log = h.logger
-	}
-	id, role := transport.ParseAuthHeader(c)
-
-	var data request.UpdateUserRequest
-
-	if err := c.Bind(&data); err != nil {
-		log.Errorf("updateUserByID: bind data error: %v", err)
-		return echo.NewHTTPError(http.StatusBadRequest, "updateUserByID: bind data error")
-	}
-	err := h.conform.Struct(context.Background(), &data)
-	if err != nil {
-		log.Errorf("updateUserByID: conform data error: %v", err)
-		return echo.NewHTTPError(http.StatusBadRequest, "updateUserByID: conform data error")
-	}
-	if err := h.validator.Struct(data); err != nil {
-		newerr := validate.ParseValidationError(err)
-		log.Errorf("updateUserByID: validate data error: %v", newerr)
-
-		return echo.NewHTTPError(http.StatusUnprocessableEntity, newerr)
-	}
-	if role != "admin" && data.ID != id.String() {
-		log.Errorf("updateUserByID: forbidden user id: %s", id.String())
-		return echo.NewHTTPError(http.StatusForbidden, "updateUserByID: forrbidden")
-	}
-	if role != "admin" && data.Role != "" {
-		log.Errorf("updateUserByID: forbidden user id: %s, role %s", id.String(), data.Role)
-		return echo.NewHTTPError(http.StatusForbidden, "updateUserByID: forrbidden")
-	}
-	updateUserCommand, err := data.ToUpdateUserCommand(c.Request().Context())
-	if err != nil {
-		return h.handleError(log, err)
-	}
-	commandResult, err := h.userService.UpdateUser(updateUserCommand)
 	if err != nil {
 		return h.handleError(log, err)
 	}
@@ -238,7 +120,7 @@ func (h *Route) updateUser(c echo.Context) error {
 	} else {
 		log = h.logger
 	}
-	id, role := transport.ParseAuthHeader(c)
+	id := transport.ParseAuthHeader(c)
 
 	var data request.UpdateMeRequest
 
@@ -257,10 +139,6 @@ func (h *Route) updateUser(c echo.Context) error {
 
 		return echo.NewHTTPError(http.StatusUnprocessableEntity, newerr)
 	}
-	if role != "admin" && data.Role != "" {
-		log.Errorf("updateUser: user id: %s, role %s", id.String(), data.Role)
-		return echo.NewHTTPError(http.StatusForbidden, "access denied")
-	}
 	updateUserCommand, err := data.ToUpdateUserCommand(id, c.Request().Context())
 	if err != nil {
 		return h.handleError(log, err)
@@ -270,113 +148,6 @@ func (h *Route) updateUser(c echo.Context) error {
 		return h.handleError(log, err)
 	}
 	return c.JSON(http.StatusOK, mapper.ToUserResponse(commandResult.Result))
-}
-
-// @Summary	Апдейт роли пользователя по айди
-// @Tags			user
-// @Accept			json
-// @Produce		json
-// @Router			/api/v1/users/{id}/role [patch]
-// @Security Bearer
-// @Param		id  path string true "user id"
-// @Param			request	body		request.UpdateUserRoleRequest	true	"body"
-// @Success		200		{object}	response.UserResponse
-// @Failure		400		{object}	entities.DomainError
-// @Failure		401		{object}	entities.DomainError
-// @Failure 	403 	{object} 	entities.DomainError
-// @Failure 	404 	{object} 	entities.DomainError
-// @Failure		409		{object}	entities.DomainError
-// @Failure		422		{object}	entities.DomainError
-// @Failure		500		{object}	entities.DomainError
-func (h *Route) updateUserRoleByID(c echo.Context) error {
-	lg := c.Get("logger")
-	var log *logger.Logger
-	if lg != nil {
-		log = lg.(*logger.Logger)
-	} else {
-		log = h.logger
-	}
-	_, _ = transport.ParseAuthHeader(c)
-
-	var data request.UpdateUserRoleRequest
-
-	if err := c.Bind(&data); err != nil {
-		log.Errorf("bind data error: %v", err)
-		return echo.NewHTTPError(http.StatusBadRequest, "bind data error")
-	}
-	err := h.conform.Struct(context.Background(), &data)
-	if err != nil {
-		log.Errorf("conform data error: %v", err)
-		return echo.NewHTTPError(http.StatusBadRequest, "conform data error")
-	}
-	if err := h.validator.Struct(data); err != nil {
-		newerr := validate.ParseValidationError(err)
-		log.Errorf("validate data error: %v", newerr)
-
-		return echo.NewHTTPError(http.StatusUnprocessableEntity, newerr)
-	}
-	updateUserCommand, err := data.ToUpdateUserRoleCommand(c.Request().Context())
-	if err != nil {
-		return h.handleError(log, err)
-	}
-	commandResult, err := h.userService.UpdateUserRole(updateUserCommand)
-	if err != nil {
-		return h.handleError(log, err)
-	}
-	return c.JSON(http.StatusOK, mapper.ToUserResponse(commandResult.Result))
-}
-
-// @Summary	Создание пользователя
-// @Tags			user
-// @Accept			json
-// @Produce		json
-// @Router			/api/v1/users [post]
-// @Security Bearer
-// @Param			request	body		request.CreateUserRequest	true	"body"
-// @Success		201		{object}	response.UserResponse
-// @Failure		400		{object}	entities.DomainError
-// @Failure		401		{object}	entities.DomainError
-// @Failure 	403 	{object} 	entities.DomainError
-// @Failure 	404 	{object} 	entities.DomainError
-// @Failure		409		{object}	entities.DomainError
-// @Failure		422		{object}	entities.DomainError
-// @Failure		500		{object}	entities.DomainError
-func (h *Route) createUser(c echo.Context) error {
-	lg := c.Get("logger")
-	var log *logger.Logger
-	if lg != nil {
-		log = lg.(*logger.Logger)
-	} else {
-		log = h.logger
-	}
-	_, _ = transport.ParseAuthHeader(c)
-
-	var data request.CreateUserRequest
-
-	if err := c.Bind(&data); err != nil {
-		log.Errorf("createUser: bind data error: %v", err)
-		return echo.NewHTTPError(http.StatusBadRequest, "createUser: bind data error")
-	}
-	err := h.conform.Struct(context.Background(), &data)
-	if err != nil {
-		log.Errorf("conform data error: %v", err)
-		return echo.NewHTTPError(http.StatusBadRequest, "createUser: conform data error")
-	}
-	if err = h.validator.Struct(data); err != nil {
-		newerr := validate.ParseValidationError(err)
-		log.Errorf("createUser: validate data error: %v", newerr)
-
-		return echo.NewHTTPError(http.StatusUnprocessableEntity, newerr)
-	}
-	createUserCommand, err := data.ToCreateUserCommand(c.Request().Context())
-	if err != nil {
-		return h.handleError(log, err)
-	}
-	commandResult, err := h.userService.CreateUser(createUserCommand)
-	if err != nil {
-		return h.handleError(log, err)
-	}
-	return c.JSON(http.StatusCreated, mapper.ToUserResponse(commandResult.Result))
 }
 
 func (h *Route) handleError(l *logger.Logger, err error) error {

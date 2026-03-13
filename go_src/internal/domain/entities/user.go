@@ -11,37 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
-type UserRole string
-
-const (
-	UserRoleAdmin        UserRole = "admin"
-	UserRoleExperimenter UserRole = "experimenter"
-	UserRoleApprover     UserRole = "approver"
-	UserRoleViewer       UserRole = "viewer"
-)
-
-var Roles map[UserRole]UserRole = map[UserRole]UserRole{
-	UserRoleAdmin:        UserRoleAdmin,
-	UserRoleExperimenter: UserRoleExperimenter,
-	UserRoleApprover:     UserRoleApprover,
-	UserRoleViewer:       UserRoleViewer,
-}
-
 type User struct {
 	ID              uuid.UUID
 	Email           string
 	NormalizedEmail string
 	FullName        string
 	PasswordHash    string
-	Role            UserRole
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 }
 
-func NewUser(email, fullName, password string, role UserRole) (*User, error) {
-	if err := ValidateRole(role); err != nil {
-		return nil, err
-	}
+func NewUser(email, fullName, password string) (*User, error) {
 	if err := ValidateEmail(email); err != nil {
 		return nil, err
 	}
@@ -62,22 +42,9 @@ func NewUser(email, fullName, password string, role UserRole) (*User, error) {
 		NormalizedEmail: NormalizeEmail(email),
 		FullName:        fullName,
 		PasswordHash:    passwordHash,
-		Role:            role,
 		CreatedAt:       time.Now(),
 		UpdatedAt:       time.Now(),
 	}, nil
-}
-
-func ValidateRole(role UserRole) error {
-	switch role {
-	case UserRoleAdmin, UserRoleExperimenter, UserRoleApprover, UserRoleViewer:
-	default:
-		return &DomainError{
-			Message: fmt.Sprintf("unknown role: %s", role),
-			Err:     ErrInvalidValue,
-		}
-	}
-	return nil
 }
 
 func (u *User) NormalizeEmail(email string) string {
@@ -108,15 +75,6 @@ func (u *User) UpdateUser(email, password, fullName string) error {
 		u.Email = email
 		u.NormalizedEmail = NormalizeEmail(email)
 	}
-	u.UpdatedAt = time.Now()
-	return nil
-}
-
-func (u *User) UpdateUserRole(role UserRole) error {
-	if err := ValidateRole(role); err != nil && string(role) != "" {
-		return err
-	}
-	u.Role = role
 	u.UpdatedAt = time.Now()
 	return nil
 }

@@ -13,10 +13,7 @@ ENV CGO_ENABLED=0 GOOS=linux
 
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    go build -o /bin/control ./cmd/control/main.go && \
-    go build -o /bin/decide ./cmd/decide/main.go && \
-    go build -o /bin/events ./cmd/events/main.go && \
-    go build -o /bin/notif ./cmd/notif/main.go
+    go build -o /bin/control ./cmd/control/main.go &&
 
 FROM debian:trixie-slim AS final
 
@@ -32,9 +29,6 @@ ARG UID=10001
 RUN useradd -u ${UID} -r -g root -s /sbin/nologin appuser
 
 COPY --from=builder --chown=appuser:root /bin/control /bin/control
-COPY --from=builder --chown=appuser:root /bin/decide /bin/decide
-COPY --from=builder --chown=appuser:root /bin/events /bin/events
-COPY --from=builder --chown=appuser:root /bin/notif /bin/notif
 COPY --from=builder --chown=appuser:root /src/docs /docs
 
 USER appuser
