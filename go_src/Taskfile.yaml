@@ -1,0 +1,164 @@
+version: '3'
+
+vars:
+  GO_VERSION: '1.25.4'
+  GOLANGCI_LINT_VERSION: 'v2.1.5'
+  GCI_VERSION: 'v0.13.6'
+  GOFUMPT_VERSION: 'v0.8.0'
+  SWAG_VERSION: 'v1.16.6'
+  SQLC_VERSION: 'v1.30.0'
+
+  BIN_DIR: '{{.ROOT_DIR}}/bin'
+  GOLANGCI_LINT: '{{.BIN_DIR}}/golangci-lint'
+  GCI: '{{.BIN_DIR}}/gci'
+  GOFUMPT: '{{.BIN_DIR}}/gofumpt'
+  SWAG: '{{.BIN_DIR}}/swag'
+  SQLC: '{{.BIN_DIR}}/sqlc'
+
+  COVERAGE_OUT: coverage.out
+  COVERAGE_HTML: coverage.html
+  COVER_PKGS: go_src/internal/application/...,go_src/internal/domain/...,go_src/internal/infra/...,go_src/internal/transport/...
+
+  TEST_PKGS: ./tests/... ./internal/...
+
+  MODULES: .
+
+tasks:
+  go:
+    go run cmd/main.go
+  install-formatters:
+    desc: "Installs gci and gofumpt formatters in ./bin"
+    cmds:
+      - |
+        [ -f {{.GOFUMPT}} ] || {
+          mkdir -p {{.BIN_DIR}}
+          echo '📦 Installing gofumpt {{.GOFUMPT_VERSION}}...'
+          GOBIN={{.BIN_DIR}} go install mvdan.cc/gofumpt@{{.GOFUMPT_VERSION}}
+        }
+        [ -f {{.GCI}} ] || {
+          mkdir -p {{.BIN_DIR}}
+          echo '📦 Installing gci {{.GCI_VERSION}}...'
+          GOBIN={{.BIN_DIR}} go install github.com/daixiang0/gci@{{.GCI_VERSION}}
+        }
+    status:
+      - test -x {{.GOFUMPT}}
+      - test -x {{.GCI}}
+  format:
+    desc: "Formats the entire project using gofumpt + gci, excluding mocks"
+    deps: [ install-formatters ]
+    cmds:
+      - |
+        echo "🧼 Formatting with gofumpt ..."
+        find . -type f -name '*.go' ! -path '*/mocks/*' -exec {{.GOFUMPT}} -extra -w {} +
+      - |
+        echo "🎯 Sorting imports with gci ..."
+        find . -type f -name '*.go' ! -path '*/mocks/*' -exec {{.GCI}} write -s standard -s default -s "prefix(backend)" {} +
+
+  install-golangci-lint:
+    desc: "Installs golangci-lint into the bin directory"
+    cmds:
+      - |
+        [ -f {{.GOLANGCI_LINT}} ] || {
+          mkdir -p {{.BIN_DIR}}
+          echo "📦 Installing golangci-lint {{.GOLANGCI_LINT_VERSION}}..."
+          GOBIN={{.BIN_DIR}} go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}
+        }
+    status:
+      - test -x {{.GOLANGCI_LINT}}
+  lint:
+    desc: "Runs golangci-lint for all modules"
+    deps: [ install-golangci-lint ]
+    cmds:
+      - |
+        set -e
+        ERR=0
+        echo "🔍 Linting backend ..."
+        {{.GOLANGCI_LINT}} run ./... --config=.golangci.yaml || ERR=1
+        exit $ERR
+
+  install-swag:
+    desc: "installs swagger"
+    cmds:
+      - |
+        [ -f {{.SWAG}} ] || {
+          mkdir -p {{.BIN_DIR}}
+          echo "📦 Installing swag {{.SWAG_VERSION}}..."
+          GOBIN={{.BIN_DIR}} go install github.com/swaggo/swag/cmd/swag@{{.SWAG_VERSION}}
+        }
+    status:
+      - test -x {{.SWAG}}
+  swag:
+    desc: "Generates swagger based on go-code"
+    deps: [ install-swag ]
+    cmds:
+      - |
+        {{.SWAG}} init \
+        -g cmd/control/main.go \
+        -d . \
+        --parseDependency --parseInternal
+
+  test:unit:
+    desc: "Запустить только unit тесты (без интеграционных)"
+    cmds:
+      - go test ./internal/... -v -timeout 60s -short
+      - go test ./pkg/... -v -timeout 60s -short
+    silent: false
+  test:integration:
+    desc: "Запустить только интеграционные тесты (нужен Docker)"
+    cmds:
+      - go test ./tests/... -v -timeout 300s
+    silent: false
+  test:all:
+    desc: "Запустить все тесты (unit + integration)"
+    cmds:
+      - task: test:unit
+      - task: test:integration
+  test:cover:
+    desc: "Запустить все тесты и показать покрытие"
+    cmds:
+      - echo "▶ Unit тесты..."
+      - go test ./internal/...
+        -timeout 60s
+        -short
+        -coverprofile=unit.out
+        -coverpkg={{.COVER_PKGS}}
+
+      - echo "▶ Интеграционные тесты..."
+      - go test ./tests/...
+        -v
+        -timeout 300s
+        -coverprofile=integration.out
+        -coverpkg={{.COVER_PKGS}}
+      - echo "✅ HTML отчёт сохранён в {{.COVERAGE_HTML}}"
+      - cmd: open {{.COVERAGE_HTML}}
+        ignore_error: true
+      - cmd: xdg-open {{.COVERAGE_HTML}}
+        ignore_error: true
+    silent: false
+  test:show:
+    desc: "Открыть последний HTML отчёт покрытия"
+    cmds:
+      - cmd: open {{.COVERAGE_HTML}}
+        ignore_error: true
+      - cmd: xdg-open {{.COVERAGE_HTML}}
+        ignore_error: true
+  test:clean:
+    desc: "Удалить файлы покрытия"
+    cmds:
+      - rm -f {{.COVERAGE_OUT}} {{.COVERAGE_HTML}} unit.out integration.out
+      - echo "✅ Очищено"
+  sqlc:
+    cmds:
+      - sqlc generate
+  dcu:
+    cmds:
+      - docker compose -f dev-containers-compose.yaml up -d
+  dcd:
+    cmds:
+      - docker compose -f dev-containers-compose.yaml down
+  dcu_build:
+    cmds:
+      - docker compose -f dev-compose.yaml up --build
+  dcd_build:
+    cmds:
+      - docker compose -f dev-compose.yaml down

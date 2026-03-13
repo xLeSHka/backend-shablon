@@ -1,0 +1,141 @@
+stages:
+  - codegen-test-lint
+  - build-e2e-push
+  - deploy
+
+variables:
+  DOCKER_TLS_CERTDIR: "/certs"
+  DOCKER_HOST: "tcp://docker:2376"
+  DOCKER_CERT_PATH: "/certs/client"
+  DOCKER_TLS_VERIFY: "1"
+  DOCKER_BUILDKIT: "1"
+  REGISTRY: $CI_REGISTRY
+  IMAGE_NAME: "$CI_PROJECT_PATH"
+  TAG: $CI_COMMIT_REF_NAME
+  CACHE_TAG: "cache-${CI_COMMIT_REF_NAME}"
+
+codegen-test-lint:
+  stage: codegen-test-lint
+  image: golang:1.25.4
+  cache:
+    key:
+      files:
+        - go.mod
+        - go.sum
+    paths:
+      - .cache/go-build
+      - .cache/go-mod
+  before_script:
+    - export GOPATH="$CI_PROJECT_DIR/.cache/go-mod"
+    - export GOCACHE="$CI_PROJECT_DIR/.cache/go-build"
+    - curl -sL https://taskfile.dev/install.sh | sh
+    - ./bin/task --version
+    - mv ./bin/task /usr/local/bin/
+  script:
+    - go mod tidy
+    # - task format
+    # - task mockery:gen
+    # - task swag
+    - task lint
+    - task test
+  rules:
+    - changes:
+        - "**/*"
+      when: on_success
+    - changes:
+        - "compose.yml"
+        - "README.md"
+      when: never
+
+build-e2e-push:
+  dependencies:
+    - codegen-test-lint
+  stage: build-e2e-push
+  image: docker:27
+  services:
+    - docker:27-dind
+  before_script:
+    - apk add --no-cache bash curl
+    - until docker info; do sleep 1; done
+    - echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
+  script:
+    # Try to pull previous image for cache (ignore errors if it doesn't exist)
+    - docker pull ${REGISTRY}/${IMAGE_NAME}:${CACHE_TAG} || true
+
+    # Patch docs for PROD url
+    # - find ./docs -type f -exec sed -i 's/localhost:8080/https:\/\/team-20-alpha-xi4ivih9.hack.prodcontest.ru/g' {} +
+
+    # Build with inline caching
+    - docker build
+      --cache-from ${REGISTRY}/${IMAGE_NAME}:${CACHE_TAG}
+      --cache-to type=inline
+      -t ${REGISTRY}/${IMAGE_NAME}:${TAG}
+      -t ${REGISTRY}/${IMAGE_NAME}:${CACHE_TAG}
+      .
+
+    # Run e2e tests
+    - cd tests/e2e && ./run.sh
+
+    # Push image if tests were completed
+    - docker push ${REGISTRY}/${IMAGE_NAME}:${TAG}
+  rules:
+    - changes:
+        - "**/*"
+      when: on_success
+    - changes:
+        - "compose.yml"
+        - "README.md"
+      when: never
+
+.ssh:
+  image: kroniak/ssh-client:3.19
+  variables:
+    SSH_HOST: "192.168.0.1"
+    SSH_USER: "ubuntu"
+    SSH_ADDRESS: $SSH_USER@$SSH_HOST
+  before_script:
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config && chmod 600 ~/.ssh/config
+    - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > ~/.ssh/id_rsa && chmod 400 ~/.ssh/id_rsa
+    - ssh-agent sh -c "ssh-add ~/.ssh/id_rsa"
+    - ssh-keyscan -H "$SSH_HOST"
+
+
+deploy:
+  extends: .ssh
+  stage: deploy
+  variables:
+    OPT_DOCKER: ""
+    DOCKERFILE_PATH: Dockerfile
+    IMAGE_TAG: $CI_COMMIT_SHA
+    IMAGE_NAME: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_TLS_VERIFY: 1
+    DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
+    DOCKER_DRIVER: overlay2
+    PRUNE_COMMAND: "docker system prune -af"
+    COMPOSE_BASE: "docker compose -f backend/docker-compose.yml"
+    CONTAINER_NAME_SUFFIX: ""
+    SSH_USER: "$ENV_SSH_USER"
+    SSH_HOST: "$ENV_SSH_HOST"
+    SSH_PRIVATE_KEY_BASE64: "$ENV_PRIVATE_KEY_BASE64"
+  script:
+    - AUTH_COMMAND="echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY --username $CI_REGISTRY_USER --password-stdin";
+    - ssh $SSH_ADDRESS "$AUTH_COMMAND"
+
+    # Copy configuration files to VM
+    - scp otel-collector-config.yaml $SSH_ADDRESS:~/backend/
+    - scp vector.yaml $SSH_ADDRESS:~/backend/
+    - scp docker-compose.yml $SSH_ADDRESS:~/backend/
+
+    # Deploy services
+    - ssh $SSH_ADDRESS "$COMPOSE_BASE pull"
+    - ssh $SSH_ADDRESS "$COMPOSE_BASE stop"
+    - ssh $SSH_ADDRESS "$COMPOSE_BASE up -d"
+
+    # Cleanup
+    - ssh $SSH_ADDRESS "docker system prune -af"
+    - ssh $SSH_ADDRESS "$PRUNE_COMMAND"
+  rules:
+    - if: $CI_COMMIT_REF_NAME == "main"

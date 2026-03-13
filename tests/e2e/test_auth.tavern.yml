@@ -1,0 +1,46 @@
+test_name: Базовая регистрация и аутентификация
+
+marks:
+  - usefixtures:
+      - generate_random_email
+
+stages:
+  - name: "Регистрация нового аккаунта"
+    request:
+      url: "{BASE_URL}/v1/auth/register"
+      method: POST
+      json:
+        email: "{generate_random_email}"
+        password: SuperStrongPassword2000!
+    response:
+      status_code: 200
+
+  - name: "Регистрация аккаунта с теми же данными"
+    request:
+      url: "{BASE_URL}/v1/auth/register"
+      method: POST
+      json:
+        email: "{generate_random_email}"
+        password: SuperStrongPassword2000!
+    response:
+      status_code: 409
+
+  - name: "Аутентификация"
+    request:
+      url: "{BASE_URL}/v1/auth/login"
+      method: POST
+      json:
+        email: "{generate_random_email}"
+        password: SuperStrongPassword2000!
+    response:
+      status_code: 200
+
+  - name: "Аутентификация с неверным паролем"
+    request:
+      url: "{BASE_URL}/v1/auth/login"
+      method: POST
+      json:
+        email: "{generate_random_email}"
+        password: SuperStrongPassword2000!WRong
+    response:
+      status_code: 401
